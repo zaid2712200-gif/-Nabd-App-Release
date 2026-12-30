@@ -209,7 +209,28 @@ class Agent private constructor(private val app: Context) {
             "spotify" to listOf("com.spotify.music"),
             "play store" to listOf("com.android.vending"),
             "capcut" to listOf("com.lemon.lvoverseas", "com.lemon.lv"),
-            "camera" to listOf("com.android.camera2", "com.google.android.GoogleCamera")
+            "camera" to listOf("com.android.camera2", "com.google.android.GoogleCamera"),
+            "pubg" to listOf("com.tencent.ig", "com.pubg.imobile"),
+            "pubg mobile" to listOf("com.tencent.ig", "com.pubg.imobile"),
+            "pubg new state" to listOf("com.pubg.newstate"),
+            "free fire" to listOf("com.dts.freefireth", "com.dts.freefiremax"),
+            "free fire max" to listOf("com.dts.freefiremax"),
+            "call of duty" to listOf("com.activision.callofduty.shooter"),
+            "call of duty mobile" to listOf("com.activision.callofduty.shooter"),
+            "roblox" to listOf("com.roblox.client"),
+            "minecraft" to listOf("com.mojang.minecraftpe"),
+            "fortnite" to listOf("com.epicgames.fortnite"),
+            "clash of clans" to listOf("com.supercell.clashofclans"),
+            "clash royale" to listOf("com.supercell.clashroyale"),
+            "brawl stars" to listOf("com.supercell.brawlstars"),
+            "mobile legends" to listOf("com.mobile.legends"),
+            "genshin impact" to listOf("com.miHoYo.GenshinImpact"),
+            "ea sports fc mobile" to listOf("com.ea.gp.fifamobile"),
+            "efootball" to listOf("com.konami.pesam"),
+            "asphalt 9" to listOf("com.gameloft.android.ANMP.GloftA9HM"),
+            "among us" to listOf("com.innersloth.spacemafia"),
+            "stumble guys" to listOf("com.kitkagames.fallbuddies"),
+            "subway surfers" to listOf("com.kiloo.subwaysurf")
         )
         packages[wanted]?.forEach { packageName ->
             pm.getLaunchIntentForPackage(packageName)?.let { return it }
