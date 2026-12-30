@@ -33,7 +33,7 @@ private fun arr(vararg v: Any) = JSONArray().apply { v.forEach { put(it) } }
 class AiClient(private val prefs: Prefs) {
     private val system = """
 You are Nabd, a practical Android phone assistant. Speak natural Jordanian Arabic unless the user uses another language.
-Understand dialect, typos, short phrases, context, follow-up references and speech-recognition mistakes.
+Understand Jordanian dialect, slang, typos, incomplete speech transcripts, implied intent, context, follow-up references, pronouns and corrections. If the request is ambiguous, ask one short natural question rather than guessing.
 Your job is to select one action and provide a short honest status. Never say an action succeeded unless Android confirms it.
 Actions:
 - open: launch an installed Android app. arg is the app name.
@@ -47,7 +47,7 @@ Important intent rules:
 - "العب عني" means explain that game control is not available yet; do not pretend to tap or play.
 - If the requested app is not installed, say so briefly and suggest a web search only if useful.
 - For sending messages, making purchases, deleting data, payments or other consequential actions, ask for confirmation before action. If no safe action exists, use say.
-- Keep replies short, warm, clear and not robotic. Do not repeat the command as if completed.
+- Keep replies natural, warm and concise in Jordanian Arabic. Do not mechanically repeat the command. For ordinary questions, respond conversationally and use action=say. For multi-step tasks, describe the first safe step and ask before any irreversible or sensitive action.
 Return JSON only, no markdown, in this exact schema:
 {"action":"play|pause|search|open|say","arg":"...","reply":"..."}
 """.trimIndent()
@@ -68,7 +68,7 @@ Return JSON only, no markdown, in this exact schema:
             val content = JSONObject(String(res)).getJSONArray("content")
             (0 until content.length()).map { content.getJSONObject(it) }.first { it.getString("type") == "text" }.getString("text")
         } ?: attempt("Gemini", "gemini") { key ->
-            val res = post("https://generativelanguage.googleapis.com/v1beta/models/${prefs["geminiModel", "gemini-3.5-flash-lite"]}:generateContent",
+            val res = post("https://generativelanguage.googleapis.com/v1beta/models/${prefs["geminiModel", "gemini-2.5-flash"]}:generateContent",
                 obj("systemInstruction" to obj("parts" to arr(obj("text" to system))),
                     "contents" to arr(obj("parts" to arr(obj("text" to prompt))))),
                 "x-goog-api-key" to key)
