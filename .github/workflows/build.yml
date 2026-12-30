@@ -16,16 +16,84 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Import Nabd source files
+      - name: Import and improve Nabd source
+        shell: bash
         run: |
+          set -euo pipefail
           curl -fL "https://raw.githubusercontent.com/zaid2712200-gif/Nabd/main/Nabd-company-ready.zip" -o /tmp/nabd-source.zip
           unzip -o /tmp/nabd-source.zip -d .
           rm -f Nabd-company-ready.zip
+          python3 - <<'PY'
+          from pathlib import Path
+
+          parser = Path("app/src/main/java/com/nabd/Parser.kt")
+          s = parser.read_text()
+          s = s.replace(
+              '"تلغرام" to "telegram", "تليجرام" to "telegram", "كروم" to "chrome", "خرائط" to "maps", "الخرائط" to "maps", "سبوتيفاي" to "spotify",',
+              '"تلغرام" to "telegram", "تليجرام" to "telegram", "كروم" to "chrome", "خرائط" to "maps", "الخرائط" to "maps", "سبوتيفاي" to "spotify",\n        "يوتيوب ميوزك" to "youtube music", "يوتيوب ميوزيك" to "youtube music", "جيميل" to "gmail", "جوجل" to "google",'
+          )
+          parser.write_text(s)
+
+          ai = Path("app/src/main/java/com/nabd/Ai.kt")
+          s = ai.read_text()
+          start = s.index('    private val system = ')
+          end = s.index('\n\n    suspend fun ask', start)
+          prompt = '''    private val system = """You are Nabd, a capable Arabic/Jordanian Android phone assistant. Understand colloquial Jordanian Arabic, Modern Standard Arabic, and English. The user wants actions, not generic advice.
+          Choose exactly one action from: play, pause, search, open, say.
+          - play: search for the requested song, artist, podcast, or video in a media app. Put the exact media query in arg.
+          - pause: pause current media playback; arg is empty.
+          - open: launch an installed Android app. Put its common app name in arg.
+          - search: search the web for the user's question or topic. Put the search query in arg.
+          - say: answer conversationally when no phone action is needed. Put the answer in reply.
+          Never claim an action has completed before the phone does it. Keep reply short and natural in Jordanian Arabic. If the user says an artist name with play/listen/open, interpret it as a media search, not an app name.
+          Return valid JSON only, no markdown or extra text, with this exact schema: {"action":"play|pause|search|open|say","arg":"...","reply":"..."}."""'''
+          s = s[:start] + prompt + s[end:]
+          ai.write_text(s)
+
+          core = Path("app/src/main/java/com/nabd/Core.kt")
+          s = core.read_text()
+          old_play = '''            "play" -> {
+                  open(Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).putExtra(SearchManager.QUERY, c.arg))
+                  Phase.PLAYING
+              }'''
+          new_play = '''            "play" -> {
+                  // A direct YouTube search is more reliable than generic media-search intents.
+                  open(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(c.arg))))
+                  Phase.PLAYING
+              }'''
+          if old_play not in s:
+              old_play = '''            "play" -> {
+                open(Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).putExtra(SearchManager.QUERY, c.arg))
+                Phase.PLAYING
+            }'''
+          if old_play not in s:
+              raise SystemExit("Could not locate the play command block")
+          s = s.replace(old_play, new_play)
+          old_open = '''            "open" -> {
+                open(checkNotNull(findApp(c.arg)))
+                Phase.IDLE
+            }'''
+          new_open = '''            "open" -> {
+                val appIntent = findApp(c.arg)
+                if (appIntent != null) {
+                    open(appIntent)
+                    Phase.IDLE
+                } else {
+                    // Artist or media names are content searches, not installed applications.
+                    open(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(c.arg))))
+                    Phase.PLAYING
+                }
+            }'''
+          if old_open not in s:
+              raise SystemExit("Could not locate the open command block")
+          s = s.replace(old_open, new_open)
+          core.write_text(s)
+          PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "Import Nabd Android project [skip ci]"
+            git commit -m "Import and improve Nabd assistant [skip ci]"
             git push
           fi
 
