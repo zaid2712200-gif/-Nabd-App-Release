@@ -27,9 +27,23 @@ object Parser {
         "سبوتيفاي" to "spotify", "جيميل" to "gmail", "جي ميل" to "gmail", "ايميل" to "gmail",
         "الكاميرا" to "camera", "كاميرا" to "camera", "الاعدادات" to "settings", "الضبط" to "settings",
         "الهاتف" to "phone", "الاتصال" to "phone", "الرسائل" to "messages",
-        "ببجي" to "pubg", "ببجي موبايل" to "pubg mobile", "فري فاير" to "free fire",
-        "كول اوف ديوتي" to "call of duty", "روبلكس" to "roblox", "روبلوكس" to "roblox",
-        "ماينكرافت" to "minecraft",
+        // Popular game aliases. Other installed games are resolved by launcher label.
+        "ببجي" to "pubg", "ببجي موبايل" to "pubg mobile", "ببجي نيو ستيت" to "pubg new state",
+        "فري فاير" to "free fire", "فري فاير ماكس" to "free fire max",
+        "كول اوف ديوتي" to "call of duty", "كول اوف ديوتي موبايل" to "call of duty mobile",
+        "روبلكس" to "roblox", "روبلوكس" to "roblox",
+        "ماينكرافت" to "minecraft", "ماين كرافت" to "minecraft",
+        "فورتنايت" to "fortnite", "فورت نايت" to "fortnite",
+        "كلاش اوف كلانس" to "clash of clans", "كلاش رويال" to "clash royale",
+        "براول ستارز" to "brawl stars", "بروول ستارز" to "brawl stars",
+        "موبايل ليجند" to "mobile legends", "موبايل ليجندز" to "mobile legends",
+        "جينشن امباكت" to "genshin impact", "جينشين امباكت" to "genshin impact",
+        "فيفا" to "ea sports fc mobile", "اف سي موبايل" to "ea sports fc mobile",
+        "اي فوتبول" to "efootball", "بيس" to "efootball",
+        "اسفلت" to "asphalt", "اسفلت ٩" to "asphalt 9",
+        "امونج اس" to "among us", "امونغ اس" to "among us",
+        "ستامبل غايز" to "stumble guys", "سوبواي سيرفرز" to "subway surfers",
+        "تيمبل رن" to "temple run",
     )
 
     private val mediaNames = setOf("فيروز", "ام كلثوم", "أم كلثوم", "عبد الحليم", "وديع الصافي", "صباح", "ماجدة الرومي")
