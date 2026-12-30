@@ -190,8 +190,34 @@ class Agent private constructor(private val app: Context) {
         val wanted = Parser.appName(name)
         if (wanted.isBlank()) return null
         val pm = app.packageManager
-        val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-            .map { Parser.normalize(it.loadLabel(pm).toString()) to it.activityInfo.packageName }
+
+        // Prefer stable package IDs for popular apps: launcher labels vary by
+        // device language, manufacturer and Android version.
+        val packages = mapOf(
+            "youtube" to listOf("com.google.android.youtube"),
+            "google" to listOf("com.google.android.googlequicksearchbox"),
+            "chrome" to listOf("com.android.chrome"),
+            "whatsapp" to listOf("com.whatsapp"),
+            "instagram" to listOf("com.instagram.android"),
+            "snapchat" to listOf("com.snapchat.android"),
+            "tiktok" to listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill"),
+            "facebook" to listOf("com.facebook.katana"),
+            "telegram" to listOf("org.telegram.messenger"),
+            "maps" to listOf("com.google.android.apps.maps"),
+            "gmail" to listOf("com.google.android.gm"),
+            "spotify" to listOf("com.spotify.music"),
+            "play store" to listOf("com.android.vending"),
+            "capcut" to listOf("com.lemon.lvoverseas", "com.lemon.lv"),
+            "camera" to listOf("com.android.camera2", "com.google.android.GoogleCamera")
+        )
+        packages[wanted]?.forEach { packageName ->
+            pm.getLaunchIntentForPackage(packageName)?.let { return it }
+        }
+
+        // Fall back to installed launcher labels for apps not in the catalog.
+        val apps = pm.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
+        ).map { Parser.normalize(it.loadLabel(pm).toString()) to it.activityInfo.packageName }
         val match = apps.firstOrNull { it.first == wanted }
             ?: apps.firstOrNull { it.first.contains(wanted) || wanted.contains(it.first) }
         return match?.let { pm.getLaunchIntentForPackage(it.second) }
