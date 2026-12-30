@@ -143,7 +143,10 @@ class Agent private constructor(private val app: Context) {
         job = scope.launch {
             val started = System.currentTimeMillis()
             show(Phase.WORKING, text)
-            val cmd = Parser.parse(text) ?: ai.ask(text)
+            // Let the conversational model interpret intent first; use deterministic
+            // offline commands only when no cloud provider is configured or reachable.
+            val cloud = ai.ask(text)
+            val cmd = if (cloud.source == "محلي") Parser.parse(text) ?: cloud else cloud
             Hub.status.value = Hub.status.value.copy(link = cmd.source)
             val result = runCatching { execute(cmd) }
             val phase = result.getOrElse {
