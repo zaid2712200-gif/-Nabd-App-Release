@@ -143,10 +143,11 @@ class Agent private constructor(private val app: Context) {
         job = scope.launch {
             val started = System.currentTimeMillis()
             show(Phase.WORKING, text)
-            // Let the conversational model interpret intent first; use deterministic
-            // offline commands only when no cloud provider is configured or reachable.
-            val cloud = ai.ask(text)
-            val cmd = if (cloud.source == "محلي") Parser.parse(text) ?: cloud else cloud
+            // Explicit launch commands are deterministic: opening an app should work
+            // even without an AI key and must not depend on a model guessing the intent.
+            val local = Parser.parse(text)
+            val cloud = if (local?.action == "open") local else ai.ask(text)
+            val cmd = if (cloud.source == "محلي") local ?: cloud else cloud
             Hub.status.value = Hub.status.value.copy(link = cmd.source)
             val result = runCatching { execute(cmd) }
             val phase = result.getOrElse {
