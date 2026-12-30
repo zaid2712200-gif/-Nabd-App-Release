@@ -16,13 +16,15 @@ object Parser {
     )
 
     private val apps = mapOf(
-        "يوتيوب" to "youtube", "اليوتيوب" to "youtube",
-        "واتساب" to "whatsapp", "واتس اب" to "whatsapp", "الواتس" to "whatsapp",
-        "انستا" to "instagram", "انستغرام" to "instagram", "انستقرام" to "instagram",
-        "سناب" to "snapchat", "سناب شات" to "snapchat", "تيك توك" to "tiktok",
+        "يوتيوب" to "youtube", "اليوتيوب" to "youtube", "youtube" to "youtube",
+        "قوقل" to "google", "جوجل" to "google", "غوغل" to "google", "google" to "google", "بحث جوجل" to "google",
+        "متجر بلاي" to "play store", "بلاي ستور" to "play store", "جوجل بلاي" to "play store",
+        "واتساب" to "whatsapp", "واتس اب" to "whatsapp", "الواتس" to "whatsapp", "واتس" to "whatsapp",
+        "انستا" to "instagram", "انستغرام" to "instagram", "انستقرام" to "instagram", "انستجرام" to "instagram",
+        "سناب" to "snapchat", "سناب شات" to "snapchat", "تيك توك" to "tiktok", "تيكتوك" to "tiktok",
         "فيسبوك" to "facebook", "فيس" to "facebook", "تلغرام" to "telegram", "تليجرام" to "telegram",
-        "كروم" to "chrome", "خرائط" to "maps", "الخرائط" to "maps", "جوجل مابس" to "maps",
-        "سبوتيفاي" to "spotify", "جيميل" to "gmail", "ايميل" to "gmail",
+        "كروم" to "chrome", "جوجل كروم" to "chrome", "خرائط" to "maps", "الخرائط" to "maps", "جوجل مابس" to "maps", "خرائط جوجل" to "maps",
+        "سبوتيفاي" to "spotify", "جيميل" to "gmail", "جي ميل" to "gmail", "ايميل" to "gmail",
         "الكاميرا" to "camera", "كاميرا" to "camera", "الاعدادات" to "settings", "الضبط" to "settings",
         "الهاتف" to "phone", "الاتصال" to "phone", "الرسائل" to "messages",
         "ببجي" to "pubg", "ببجي موبايل" to "pubg mobile", "فري فاير" to "free fire",
