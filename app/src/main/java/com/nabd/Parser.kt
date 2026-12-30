@@ -1,43 +1,62 @@
 package com.nabd
 
-/** Offline understanding of the common commands (Jordanian and standard Arabic, plus English). */
+/** Fast offline command understanding for common Jordanian Arabic and English requests. */
 object Parser {
     private val marks = Regex("[\\u064B-\\u0652\\u0640]")
 
     fun normalize(s: String) = s.lowercase().replace(marks, "")
-        .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').trim()
+        .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+        .replace(Regex("\\s+"), " ").trim()
 
     private val verbs = listOf(
-        "pause" to listOf("اوقف", "وقف", "وقفلي", "طفي الاغنيه", "طفي الاغنية", "pause", "stop"),
-        "play" to listOf("شغل", "شغلي", "شغللي", "سمعني", "play"),
-        "open" to listOf("افتح", "افتحلي", "open"),
-        "search" to listOf("ابحث عن", "ابحث", "دور على", "دورلي على", "search for", "search"),
+        "pause" to listOf("اوقف", "وقف", "وقفلي", "طفي الموسيقى", "طفي الاغنيه", "طفي الاغنية", "اسكت", "pause", "stop"),
+        "play" to listOf("شغل", "شغلي", "شغللي", "سمعني", "شغّل", "اسمع", "play", "شغّللي"),
+        "open" to listOf("افتح", "افتحلي", "شغل تطبيق", "open", "launch"),
+        "search" to listOf("ابحث عن", "ابحث", "دور على", "دورلي على", "فتش عن", "search for", "search"),
     )
 
     private val apps = mapOf(
-        "يوتيوب" to "youtube", "واتساب" to "whatsapp", "واتس اب" to "whatsapp", "الواتس" to "whatsapp",
-        "انستا" to "instagram", "انستغرام" to "instagram", "انستقرام" to "instagram", "سناب" to "snapchat",
-        "سناب شات" to "snapchat", "تيك توك" to "tiktok", "فيسبوك" to "facebook", "تلغرام" to "telegram",
-        "تليجرام" to "telegram", "كروم" to "chrome", "خرائط" to "maps", "الخرائط" to "maps", "سبوتيفاي" to "spotify",
+        "يوتيوب" to "youtube", "اليوتيوب" to "youtube",
+        "واتساب" to "whatsapp", "واتس اب" to "whatsapp", "الواتس" to "whatsapp",
+        "انستا" to "instagram", "انستغرام" to "instagram", "انستقرام" to "instagram",
+        "سناب" to "snapchat", "سناب شات" to "snapchat", "تيك توك" to "tiktok",
+        "فيسبوك" to "facebook", "فيس" to "facebook", "تلغرام" to "telegram", "تليجرام" to "telegram",
+        "كروم" to "chrome", "خرائط" to "maps", "الخرائط" to "maps", "جوجل مابس" to "maps",
+        "سبوتيفاي" to "spotify", "جيميل" to "gmail", "ايميل" to "gmail",
+        "الكاميرا" to "camera", "كاميرا" to "camera", "الاعدادات" to "settings", "الضبط" to "settings",
+        "الهاتف" to "phone", "الاتصال" to "phone", "الرسائل" to "messages",
+        "ببجي" to "pubg", "ببجي موبايل" to "pubg mobile", "فري فاير" to "free fire",
+        "كول اوف ديوتي" to "call of duty", "روبلكس" to "roblox", "روبلوكس" to "roblox",
+        "ماينكرافت" to "minecraft",
     )
+
+    private val mediaNames = setOf("فيروز", "ام كلثوم", "أم كلثوم", "عبد الحليم", "وديع الصافي", "صباح", "ماجدة الرومي")
 
     fun appName(name: String) = normalize(name).let { apps[it] ?: it }
 
     fun parse(text: String): Command? {
-        // Alef folding keeps the length once diacritics are gone, so offsets match the original words.
-        val original = text.replace(marks, "").trim().removePrefix("يا نبض").removePrefix("نبض").trim()
+        var original = text.replace(marks, "").trim()
+        original = original.replace(Regex("^(يا\\s+)?نبض[،, ]*"), "").trim()
         val s = normalize(original)
+        if (s.isBlank()) return null
+
+        // Common artist requests are media searches, not app launches.
+        if (mediaNames.any { normalize(it) == s || s.startsWith(normalize(it) + " ") }) {
+            return Command("play", original, "بدورلك على $original على يوتيوب", "محلي")
+        }
+
         for ((action, words) in verbs) {
             val verb = words.firstOrNull { s == it || s.startsWith("$it ") } ?: continue
-            val arg = original.drop(verb.length).trim()
-            // Longer "stop ..." sentences may mean something else (an alarm, a download): let the AI decide.
-            if (action == "pause" && arg.split(' ').size > 2) return null
-            if (action != "pause" && action != "play" && arg.isEmpty()) return null
+            val arg = original.drop(verb.length).trim().trimStart('،', ',', ':')
+            if (action == "pause") {
+                if (arg.isNotBlank() && arg.split(' ').size > 2) return null
+                return Command("pause", "", "بحاول أوقف التشغيل", "محلي")
+            }
+            if (arg.isBlank()) return null
             val reply = when (action) {
-                "pause" -> "أوقفت التشغيل"
-                "play" -> "أشغّل لك $arg".trim()
-                "open" -> "أفتح $arg"
-                else -> "أبحث لك"
+                "play" -> "بدورلك على $arg"
+                "open" -> "بحاول أفتح $arg"
+                else -> "ببحث عن $arg"
             }
             return Command(action, arg, reply, "محلي")
         }
