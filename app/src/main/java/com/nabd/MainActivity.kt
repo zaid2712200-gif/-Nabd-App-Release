@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.delay
 
 val Cairo = FontFamily.SansSerif
 
@@ -244,7 +245,20 @@ class MainActivity : ComponentActivity() {
         var gemini by remember { mutableStateOf(vm.prefs["gemini"]) }
         var eleven by remember { mutableStateOf(vm.prefs["eleven"]) }
         var voiceId by remember { mutableStateOf(vm.prefs["voiceId", Voice.DEFAULT_VOICE_ID]) }
+        var engine by rememberSaveable { mutableStateOf(vm.prefs["voiceEngine", "system"]) }
+        var ttsVoice by rememberSaveable { mutableStateOf(vm.prefs["ttsVoice"]) }
+        var rate by rememberSaveable { mutableFloatStateOf(vm.prefs["voiceRate", "0.96"].toFloatOrNull() ?: .96f) }
+        var pitch by rememberSaveable { mutableFloatStateOf(vm.prefs["voicePitch", "1.0"].toFloatOrNull() ?: 1f) }
         var advanced by rememberSaveable { mutableStateOf(false) }
+        var voiceMenu by remember { mutableStateOf(false) }
+        var voices by remember { mutableStateOf(vm.voiceOptions()) }
+        LaunchedEffect(Unit) {
+            repeat(12) {
+                delay(500)
+                val found = vm.voiceOptions()
+                if (found.isNotEmpty()) { voices = found; return@LaunchedEffect }
+            }
+        }
 
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -253,29 +267,45 @@ class MainActivity : ComponentActivity() {
             }
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("الصوت", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("الصوت والردود", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Toggle("الرد على الأوامر صوتياً", voice) { voice = it; vm.prefs["voice"] = if (it) "on" else "off" }
-                    Text("الصوت الافتراضي: Fahad — صوت رجالي عربي دافئ. يحتاج مفتاح ElevenLabs؛ بدونه يستخدم نبض صوت الهاتف.", color = Muted, fontSize = 11.sp)
-                    OutlinedTextField(
-                        value = eleven, onValueChange = { eleven = it; vm.prefs["eleven"] = it },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("مفتاح ElevenLabs API") },
-                        visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(14.dp)
-                    )
-                    OutlinedTextField(
-                        value = voiceId, onValueChange = { voiceId = it; vm.prefs["voiceId"] = it },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Voice ID") },
-                        shape = RoundedCornerShape(14.dp)
-                    )
+                    Text("اختر صوت الهاتف العربي أو صوت ElevenLabs. إذا تعذّر الصوت الخارجي، يرجع نبض تلقائياً لصوت الهاتف.", color = Muted, fontSize = 11.sp)
+                    Text("مصدر الصوت", color = Muted, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = engine == "system", onClick = { engine = "system"; vm.prefs["voiceEngine"] = engine }, label = { Text("صوت الهاتف") })
+                        FilterChip(selected = engine == "eleven", onClick = { engine = "eleven"; vm.prefs["voiceEngine"] = engine }, label = { Text("ElevenLabs") })
+                    }
+                    if (engine == "system") {
+                        Text("الصوت العربي المتاح على جهازك", color = Muted, fontSize = 12.sp)
+                        Box {
+                            OutlinedButton(onClick = { voices = vm.voiceOptions(); voiceMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(voices.firstOrNull { it == ttsVoice } ?: if (voices.isEmpty()) "الصوت العربي الافتراضي للجهاز" else "اختر صوتاً عربياً", color = Color.White)
+                            }
+                            DropdownMenu(expanded = voiceMenu, onDismissRequest = { voiceMenu = false }) {
+                                DropdownMenuItem(text = { Text("الصوت العربي الافتراضي") }, onClick = { ttsVoice = ""; vm.prefs["ttsVoice"] = ""; voiceMenu = false })
+                                voices.forEach { name ->
+                                    DropdownMenuItem(text = { Text(name) }, onClick = { ttsVoice = name; vm.prefs["ttsVoice"] = name; voiceMenu = false })
+                                }
+                            }
+                        }
+                        Text("سرعة الكلام: ${"%.2f".format(rate)}", color = Muted, fontSize = 12.sp)
+                        Slider(value = rate, onValueChange = { rate = it; vm.prefs["voiceRate"] = it.toString() }, valueRange = .65f..1.35f)
+                        Text("حدة الصوت: ${"%.2f".format(pitch)}", color = Muted, fontSize = 12.sp)
+                        Slider(value = pitch, onValueChange = { pitch = it; vm.prefs["voicePitch"] = it.toString() }, valueRange = .65f..1.35f)
+                    } else {
+                        OutlinedTextField(value = eleven, onValueChange = { eleven = it; vm.prefs["eleven"] = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("مفتاح ElevenLabs API") }, visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(14.dp))
+                        OutlinedTextField(value = voiceId, onValueChange = { voiceId = it; vm.prefs["voiceId"] = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Voice ID") }, shape = RoundedCornerShape(14.dp))
+                    }
                     OutlinedButton(onClick = { vm.previewVoice() }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
-                        Text("تجربة صوت نبض", color = Color.White)
+                        Text("🔊 تجربة الصوت المختار", color = Color.White)
                     }
                 }
             }
 
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("الفقاعة العائمة", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("استخدم الفقاعة للوصول إلى نبض أثناء استعمال تطبيقات أخرى. سيطلب أندرويد إذن الظهور فوق التطبيقات والمايك.", color = Muted, fontSize = 11.sp)
+                    Text("الفقاعة والاستماع إلى كلمة نبض", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("شغّل الفقاعة وامنح إذن الميكروفون والظهور فوق التطبيقات. الاستماع لكلمة «نبض» يعمل فقط عندما تكون الشاشة مضاءة والهاتف مفتوحاً، ويتوقف عند القفل أو إطفاء الشاشة.", color = Muted, fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(onClick = { overlay(true) }, modifier = Modifier.weight(1f)) { Text("تشغيل الفقاعة") }
                         OutlinedButton(onClick = { overlay(false) }, modifier = Modifier.weight(1f)) { Text("إيقافها", color = Color.White) }
@@ -286,17 +316,9 @@ class MainActivity : ComponentActivity() {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("مزودو الذكاء الاصطناعي", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("يمكنك إضافة Claude أو Gemini. إذا لم يتم إعداد أي مفتاح، تبقى أوامر الهاتف الأساسية متاحة محلياً.", color = Muted, fontSize = 11.sp)
-                    OutlinedTextField(
-                        value = claude, onValueChange = { claude = it; vm.prefs["claude"] = it },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("مفتاح Claude API") },
-                        visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(14.dp)
-                    )
-                    OutlinedTextField(
-                        value = gemini, onValueChange = { gemini = it; vm.prefs["gemini"] = it },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("مفتاح Gemini API") },
-                        visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(14.dp)
-                    )
+                    Text("الأوامر الأساسية مثل فتح التطبيقات تعمل دون مفتاح AI. أضف مفتاحاً صالحاً للمحادثة والأسئلة.", color = Muted, fontSize = 11.sp)
+                    OutlinedTextField(value = claude, onValueChange = { claude = it; vm.prefs["claude"] = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("مفتاح Claude API") }, visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(14.dp))
+                    OutlinedTextField(value = gemini, onValueChange = { gemini = it; vm.prefs["gemini"] = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("مفتاح Gemini API") }, visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(14.dp))
                     TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "إخفاء الإعدادات المتقدمة" else "الإعدادات المتقدمة", color = Muted) }
                     if (advanced) {
                         listOf("claudeModel" to "نموذج Claude", "geminiModel" to "نموذج Gemini").forEach { (key, label) ->
@@ -306,7 +328,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            Text("ملاحظة أمان: مفاتيح API تُشفّر محلياً باستخدام Android Keystore. لتسليم تجاري متعدد المستخدمين، الأفضل نقل مفاتيح الشركة إلى خادم وسيط وعدم تضمينها داخل التطبيق.", color = Color(0xFFFFC078), fontSize = 11.sp)
+            Text("ملاحظة أمان: مفاتيح API تُشفّر محلياً باستخدام Android Keystore. لا تشارك مفاتيحك مع أي شخص.", color = Color(0xFFFFC078), fontSize = 11.sp)
         }
     }
 
