@@ -47,6 +47,7 @@ private fun arr(vararg v: Any) = JSONArray().apply { v.forEach { put(it) } }
 class AiClient(private val prefs: Prefs) {
     @Volatile private var lastError = ""
     @Volatile private var cachedGeminiModels: List<String> = emptyList()
+    @Volatile private var cachedGeminiKeyHash = ""
     @Volatile private var geminiModelsCheckedAt = 0L
     private val system = """
 You are Nabd, a practical Android phone assistant. Speak natural Jordanian Arabic unless the user uses another language.
@@ -136,9 +137,11 @@ Return JSON only, no markdown, in this exact schema:
 
     private fun discoverGeminiModels(key: String): List<String> {
         val now = System.currentTimeMillis()
-        if (now - geminiModelsCheckedAt < 10 * 60 * 1000L && cachedGeminiModels.isNotEmpty()) {
-            return cachedGeminiModels
-        }
+        val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(key.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        if (fingerprint == cachedGeminiKeyHash &&
+            now - geminiModelsCheckedAt < 10 * 60 * 1000L && cachedGeminiModels.isNotEmpty()
+        ) return cachedGeminiModels
         val found = runCatching {
             val root = JSONObject(String(get(
                 "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100",
@@ -157,9 +160,10 @@ Return JSON only, no markdown, in this exact schema:
         }.getOrDefault(emptyList())
         if (found.isNotEmpty()) {
             cachedGeminiModels = found
+            cachedGeminiKeyHash = fingerprint
             geminiModelsCheckedAt = now
         }
-        return found.ifEmpty { cachedGeminiModels }
+        return if (fingerprint == cachedGeminiKeyHash) found.ifEmpty { cachedGeminiModels } else found
     }
 
     private fun friendlyError(name: String, error: Throwable): String {
