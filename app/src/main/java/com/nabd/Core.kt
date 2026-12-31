@@ -87,6 +87,7 @@ class Agent private constructor(private val app: Context) {
     fun previewVoice() = voice.speak("مرحباً، أنا نبض. صوتي جاهز. كيف أقدر أساعدك؟")
     fun voiceOptions() = voice.availableVoices()
     fun say(text: String) = voice.speak(text)
+    fun isSpeaking() = voice.isSpeaking()
     fun testAiConnection() {
         job?.cancel()
         job = scope.launch {
