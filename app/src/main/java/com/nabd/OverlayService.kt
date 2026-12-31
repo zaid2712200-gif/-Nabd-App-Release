@@ -91,7 +91,7 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                 val phrase = Parser.normalize(heard)
                 val at = phrase.indexOf("نبض")
                 if (at >= 0) {
-                    val command = phrase.substring(at + "نبض".length).trim()
+                    val command = phrase.substring(at + "نبض".length).trim().trimStart('،', ',', ':', '-', ' ')
                     if (command.isBlank() || command in listOf("تعال", "اسمع", "وينك")) {
                         Agent.get(this@OverlayService).say("تفضل، معك")
                         Hub.status.value = Hub.status.value.copy(phase = Phase.IDLE, note = "تفضل، معك")
