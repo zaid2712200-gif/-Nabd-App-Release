@@ -170,8 +170,11 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                     }
                 } else if (e.actionMasked == MotionEvent.ACTION_UP) {
                     // Listen right here; Nabd opens only if the mic was never allowed.
-                    if (hasMic()) Agent.get(this).listen()
-                    else startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    if (hasMic()) {
+                        stopWake()
+                        Agent.get(this).listen()
+                        handler.postDelayed({ if (canHear()) startWake() }, 12000)
+                    } else startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             }
             true
