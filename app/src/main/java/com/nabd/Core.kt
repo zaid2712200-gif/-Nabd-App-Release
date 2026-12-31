@@ -80,6 +80,8 @@ class Agent private constructor(private val app: Context) {
     private var recognizer: SpeechRecognizer? = null
     private var job: Job? = null
     private var retried = false
+    private var speechLanguage = "ar-JO"
+    private var triedArabicFallback = false
 
     private fun show(p: Phase, note: String) { Hub.status.value = Hub.status.value.copy(phase = p, note = note) }
     fun previewVoice() = voice.speak("مرحباً، أنا نبض. صوتي جاهز. كيف أقدر أساعدك؟")
@@ -102,6 +104,8 @@ class Agent private constructor(private val app: Context) {
         if (!SpeechRecognizer.isRecognitionAvailable(app)) return show(Phase.ERROR, "التعرّف على الصوت غير متاح، اكتب الأمر")
         if (!app.hasMic()) return show(Phase.ERROR, "اسمح باستخدام المايك من داخل التطبيق")
         job?.cancel(); voice.stop(); retried = false
+        speechLanguage = prefs["lang", "ar-JO"]
+        triedArabicFallback = false
         show(Phase.LISTENING, "تكلّم الآن"); start()
     }
 
@@ -112,7 +116,7 @@ class Agent private constructor(private val app: Context) {
         r.cancel()
         r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, prefs["lang", "ar-JO"])
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLanguage)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3))
     }
@@ -129,9 +133,15 @@ class Agent private constructor(private val app: Context) {
         override fun onRmsChanged(v: Float) { Hub.level.value = ((v + 2f) / 12f).coerceIn(0f, 1f) }
         override fun onError(code: Int) {
             drop()
+            if ((code == 12 || code == 13) && speechLanguage != "ar" && !triedArabicFallback) {
+                speechLanguage = "ar"
+                triedArabicFallback = true
+                scope.launch { delay(300); if (Hub.status.value.phase == Phase.LISTENING) start() }
+                return
+            }
             if (!retried && (code == 5 || code == 8 || code == 11)) {
                 retried = true
-                scope.launch { delay(350); if (Hub.status.value.phase == Phase.LISTENING) start() }
+                scope.launch { delay(500); if (Hub.status.value.phase == Phase.LISTENING) start() }
                 return
             }
             show(Phase.ERROR, when (code) {
