@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.nabd"
     compileSdk = 35
-    defaultConfig { applicationId = "com.nabd"; minSdk = 26; targetSdk = 35; versionCode = 4; versionName = "2.3.0" }
+    defaultConfig { applicationId = "com.nabd"; minSdk = 26; targetSdk = 35; versionCode = 5; versionName = "2.4.0" }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
