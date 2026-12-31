@@ -167,6 +167,12 @@ class Agent private constructor(private val app: Context) {
 
     private fun Bundle?.first() = this?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
 
+    fun stop() {
+        job?.cancel()
+        job = null
+        voice.stop()
+        show(Phase.IDLE, "تم إيقاف المهمة")
+    }
     fun run(text: String) {
         if (text.isBlank()) return
         job?.cancel()
@@ -237,6 +243,10 @@ class Agent private constructor(private val app: Context) {
             "maps" to listOf("com.google.android.apps.maps"),
             "gmail" to listOf("com.google.android.gm"),
             "spotify" to listOf("com.spotify.music"),
+            "discord" to listOf("com.discord"),
+            "netflix" to listOf("com.netflix.mediaclient"),
+            "x" to listOf("com.twitter.android"),
+            "chatgpt" to listOf("com.openai.chatgpt"),
             "play store" to listOf("com.android.vending"),
             "capcut" to listOf("com.lemon.lvoverseas", "com.lemon.lv"),
             "camera" to listOf("com.android.camera2", "com.google.android.GoogleCamera"),
@@ -289,6 +299,7 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
     val status = Hub.status
     fun listen() = agent.listen()
     fun run(text: String) = agent.run(text)
+    fun stop() = agent.stop()
     fun previewVoice() = agent.previewVoice()
     fun voiceOptions() = agent.voiceOptions()
     fun testAiConnection() = agent.testAiConnection()
