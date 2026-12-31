@@ -59,6 +59,16 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         getSystemService(PowerManager::class.java).isInteractive &&
         !getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
+    private fun resumeWakeAfterCommand() {
+        handler.postDelayed({
+            if (!canHear()) return@postDelayed
+            val phase = Hub.status.value.phase
+            if (phase == Phase.WORKING || phase == Phase.LISTENING || Agent.get(this).isSpeaking()) {
+                resumeWakeAfterCommand()
+            } else startWake()
+        }, 900)
+    }
+
     private fun stopWake() {
         wakeActive = false
         handler.removeCallbacksAndMessages(null)
@@ -114,7 +124,7 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                         Agent.get(this@OverlayService).say("تفضل، معك")
                         Hub.status.value = Hub.status.value.copy(phase = Phase.IDLE, note = "تفضل، معك")
                     } else Agent.get(this@OverlayService).run(command)
-                    handler.postDelayed({ startWake() }, 2800)
+                    resumeWakeAfterCommand()
                 } else handler.postDelayed({ startWake() }, 250)
             }
         })
