@@ -87,11 +87,17 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
             override fun onError(code: Int) {
                 if (wakeRecognizer !== r) return
                 r.destroy(); wakeRecognizer = null; wakeActive = false
-                if ((code == 12 || code == 13) && wakeLanguage != "ar" && !triedWakeArabicFallback) {
-                    wakeLanguage = "ar"
-                    triedWakeArabicFallback = true
+                if (code == 12 || code == 13) {
+                    if (wakeLanguage != "ar" && !triedWakeArabicFallback) {
+                        wakeLanguage = "ar"
+                        triedWakeArabicFallback = true
+                        handler.postDelayed({ startWake() }, 400)
+                    } else {
+                        Hub.status.value = Hub.status.value.copy(phase = Phase.ERROR, note = "لغة التعرف على الكلام غير متاحة. نزّل بيانات العربية من إعدادات الصوت في الهاتف.")
+                    }
+                    return
                 }
-                val retryDelay = if (code == 5 || code == 6 || code == 7) 350L else 1000L
+                val retryDelay = if (code == 5 || code == 6 || code == 7) 700L else 1000L
                 if (code == 9) {
                     Hub.status.value = Hub.status.value.copy(phase = Phase.ERROR, note = "صلاحية الميكروفون غير متاحة؛ اسمح لنبض باستخدام الميكروفون")
                 } else handler.postDelayed({ startWake() }, retryDelay)
