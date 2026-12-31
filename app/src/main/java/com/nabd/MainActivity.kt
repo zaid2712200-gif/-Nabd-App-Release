@@ -116,7 +116,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             if (settings) SettingsScreen() else Home()
-                            Text("NABD  •  إصدار 2.3", color = Color(0xFF666A72), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                            Text("NABD  •  إصدار 2.4", color = Color(0xFF666A72), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                         }
                         if (intro) Intro { intro = false }
                     }
@@ -180,6 +180,23 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF171113)), shape = RoundedCornerShape(22.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LiveOrb(Modifier.size(34.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("أكثر من مجرد سؤال", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("ابدأ بطلب بسيط، ونبض يحاول تنفيذ المهمة.", color = Muted, fontSize = 11.sp)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CapabilityTile("⌘", "تحكّم", "افتح التطبيقات وشغّل الوسائط", Modifier.weight(1f))
+                    CapabilityTile("◉", "تحدّث", "اسأل واكتب بالعربية", Modifier.weight(1f))
+                    CapabilityTile("↗", "تخصيص", "اختر صوتك ومزوّد الذكاء", Modifier.weight(1f))
+                }
+            }
+        }
+
         if (info) {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
