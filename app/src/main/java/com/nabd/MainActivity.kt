@@ -46,9 +46,23 @@ private val Muted = Color(0xFFAAAEB6)
 class MainActivity : ComponentActivity() {
     private val vm: AgentViewModel by viewModels()
     private var afterMic: (() -> Unit)? = null
+    private var startOverlayAfterPermission = false
     private val mic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) afterMic?.invoke()
         afterMic = null
+    }
+
+    private val overlayPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (startOverlayAfterPermission) {
+            startOverlayAfterPermission = false
+            if (Settings.canDrawOverlays(this)) withMic { startOverlayService() }
+        }
+    }
+
+    private fun startOverlayService() {
+        val service = Intent(this, OverlayService::class.java)
+        stopService(service)
+        startForegroundService(service)
     }
 
     private fun withMic(action: () -> Unit) {
@@ -61,8 +75,11 @@ class MainActivity : ComponentActivity() {
         val service = Intent(this, OverlayService::class.java)
         when {
             !on -> stopService(service)
-            Settings.canDrawOverlays(this) -> withMic { stopService(service); startForegroundService(service) }
-            else -> startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            Settings.canDrawOverlays(this) -> withMic { startOverlayService() }
+            else -> {
+                startOverlayAfterPermission = true
+                overlayPermission.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            }
         }
     }
 
@@ -245,6 +262,7 @@ class MainActivity : ComponentActivity() {
         var gemini by remember { mutableStateOf(vm.prefs["gemini"]) }
         var eleven by remember { mutableStateOf(vm.prefs["eleven"]) }
         var voiceId by remember { mutableStateOf(vm.prefs["voiceId", Voice.DEFAULT_VOICE_ID]) }
+        var wakeEnabled by rememberSaveable { mutableStateOf(vm.prefs["wakeEnabled", "on"] == "on") }
         var engine by rememberSaveable { mutableStateOf(vm.prefs["voiceEngine", "system"]) }
         var ttsVoice by rememberSaveable { mutableStateOf(vm.prefs["ttsVoice"]) }
         var rate by rememberSaveable { mutableFloatStateOf(vm.prefs["voiceRate", "0.96"].toFloatOrNull() ?: .96f) }
@@ -305,7 +323,12 @@ class MainActivity : ComponentActivity() {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("الفقاعة والاستماع إلى كلمة نبض", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("شغّل الفقاعة وامنح إذن الميكروفون والظهور فوق التطبيقات. الاستماع لكلمة «نبض» يعمل فقط عندما تكون الشاشة مضاءة والهاتف مفتوحاً، ويتوقف عند القفل أو إطفاء الشاشة.", color = Muted, fontSize = 11.sp)
+                    Text("شغّل الفقاعة وامنح إذن الميكروفون والظهور فوق التطبيقات. الاستماع يعمل فقط والشاشة مضاءة والهاتف مفتوح، ويتوقف عند القفل أو إطفاء الشاشة.", color = Muted, fontSize = 11.sp)
+                    Toggle("تفعيل كلمة التنبيه «نبض»", wakeEnabled) {
+                        wakeEnabled = it
+                        vm.prefs["wakeEnabled"] = if (it) "on" else "off"
+                        sendBroadcast(Intent(OverlayService.ACTION_WAKE_SETTING_CHANGED).setPackage(packageName))
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(onClick = { overlay(true) }, modifier = Modifier.weight(1f)) { Text("تشغيل الفقاعة") }
                         OutlinedButton(onClick = { overlay(false) }, modifier = Modifier.weight(1f)) { Text("إيقافها", color = Color.White) }
@@ -317,6 +340,9 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("مزودو الذكاء الاصطناعي", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text("الأوامر الأساسية مثل فتح التطبيقات تعمل دون مفتاح AI. أضف مفتاحاً صالحاً للمحادثة والأسئلة.", color = Muted, fontSize = 11.sp)
+                    OutlinedButton(onClick = { vm.testAiConnection() }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                        Text("اختبار اتصال الذكاء الاصطناعي", color = Color.White)
+                    }
                     OutlinedTextField(value = claude, onValueChange = { claude = it; vm.prefs["claude"] = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("مفتاح Claude API") }, visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(14.dp))
                     OutlinedTextField(value = gemini, onValueChange = { gemini = it; vm.prefs["gemini"] = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("مفتاح Gemini API") }, visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(14.dp))
                     TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "إخفاء الإعدادات المتقدمة" else "الإعدادات المتقدمة", color = Muted) }
