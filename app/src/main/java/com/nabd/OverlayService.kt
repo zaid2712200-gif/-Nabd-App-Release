@@ -51,6 +51,8 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     private var wakeRecognizer: SpeechRecognizer? = null
     private var screenReceiver: BroadcastReceiver? = null
     private var wakeActive = false
+    private var wakeLanguage = "ar-JO"
+    private var triedWakeArabicFallback = false
 
     private fun canHear() = hasMic() &&
         Agent.get(this).prefs["wakeEnabled", "on"] == "on" &&
@@ -66,7 +68,11 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     }
 
     private fun startWake() {
-        if (wakeActive || !canHear() || !SpeechRecognizer.isRecognitionAvailable(this)) return
+        if (wakeActive || !canHear()) return
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            Hub.status.value = Hub.status.value.copy(phase = Phase.ERROR, note = "التعرّف على الكلام غير متاح على هذا الجهاز")
+            return
+        }
         wakeActive = true
         val r = SpeechRecognizer.createSpeechRecognizer(this)
         wakeRecognizer = r
@@ -79,10 +85,16 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
             override fun onPartialResults(b: Bundle?) {}
             override fun onEvent(t: Int, b: Bundle?) {}
             override fun onError(code: Int) {
-                if (wakeRecognizer === r) {
-                    r.destroy(); wakeRecognizer = null; wakeActive = false
-                    handler.postDelayed({ startWake() }, 800)
+                if (wakeRecognizer !== r) return
+                r.destroy(); wakeRecognizer = null; wakeActive = false
+                if ((code == 12 || code == 13) && wakeLanguage != "ar" && !triedWakeArabicFallback) {
+                    wakeLanguage = "ar"
+                    triedWakeArabicFallback = true
                 }
+                val retryDelay = if (code == 5 || code == 6 || code == 7) 350L else 1000L
+                if (code == 9) {
+                    Hub.status.value = Hub.status.value.copy(phase = Phase.ERROR, note = "صلاحية الميكروفون غير متاحة؛ اسمح لنبض باستخدام الميكروفون")
+                } else handler.postDelayed({ startWake() }, retryDelay)
             }
             override fun onResults(b: Bundle?) {
                 if (wakeRecognizer !== r) return
@@ -103,9 +115,9 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         runCatching {
             r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-JO")
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, wakeLanguage)
                 .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 2))
-        }.onFailure { r.destroy(); wakeRecognizer = null; wakeActive = false }
+        }.onFailure { r.destroy(); wakeRecognizer = null; wakeActive = false; handler.postDelayed({ startWake() }, 1200) }
     }
 
     private fun watchScreen() {
