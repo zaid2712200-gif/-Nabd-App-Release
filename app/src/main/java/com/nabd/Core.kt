@@ -82,7 +82,8 @@ class Agent private constructor(private val app: Context) {
     private var retried = false
 
     private fun show(p: Phase, note: String) { Hub.status.value = Hub.status.value.copy(phase = p, note = note) }
-    fun previewVoice() = voice.speak("مرحباً، أنا نبض. مساعدك الذكي جاهز لمساعدتك باللغة العربية.")
+    fun previewVoice() = voice.speak("مرحباً، أنا نبض. صوتي جاهز. كيف أقدر أساعدك؟")
+    fun voiceOptions() = voice.availableVoices()
     fun say(text: String) = voice.speak(text)
 
     fun listen() {
@@ -261,4 +262,5 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
     fun listen() = agent.listen()
     fun run(text: String) = agent.run(text)
     fun previewVoice() = agent.previewVoice()
+    fun voiceOptions() = agent.voiceOptions()
 }
