@@ -327,7 +327,7 @@ class MainActivity : ComponentActivity() {
                     Toggle("تفعيل كلمة التنبيه «نبض»", wakeEnabled) {
                         wakeEnabled = it
                         vm.prefs["wakeEnabled"] = if (it) "on" else "off"
-                        sendBroadcast(Intent(OverlayService.ACTION_WAKE_SETTING_CHANGED).setPackage(packageName))
+                        sendBroadcast(Intent(NABD_WAKE_SETTING_CHANGED).setPackage(packageName))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(onClick = { overlay(true) }, modifier = Modifier.weight(1f)) { Text("تشغيل الفقاعة") }
