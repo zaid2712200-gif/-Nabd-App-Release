@@ -31,6 +31,7 @@ private fun obj(vararg p: Pair<String, Any>) = JSONObject().apply { p.forEach { 
 private fun arr(vararg v: Any) = JSONArray().apply { v.forEach { put(it) } }
 
 class AiClient(private val prefs: Prefs) {
+    @Volatile private var lastError = ""
     private val system = """
 You are Nabd, a practical Android phone assistant. Speak natural Jordanian Arabic unless the user uses another language.
 Understand Jordanian dialect, slang, typos, incomplete speech transcripts, implied intent, context, follow-up references, pronouns and corrections. If the request is ambiguous, ask one short natural question rather than guessing.
@@ -80,18 +81,26 @@ Return JSON only, no markdown, in this exact schema:
     private fun attempt(name: String, pref: String, call: (String) -> String): Command? {
         val key = prefs[pref]
         if (key.isEmpty()) return null
-        return runCatching {
+        return try {
             val raw = call(key).trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
             val j = JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
             val action = j.getString("action").lowercase()
             require(action in setOf("play", "pause", "search", "open", "say"))
+            lastError = ""
             Command(action, j.optString("arg"), j.optString("reply", "تمام، خليني أساعدك"), name)
-        }.getOrNull()
+        } catch (e: Exception) {
+            lastError = "$name: ${e.message ?: "فشل الاتصال"}"
+            null
+        }
     }
 
     private fun offline(): Command {
         val missing = prefs["claude"].isEmpty() && prefs["gemini"].isEmpty()
-        val reply = if (missing) "الذكاء الاصطناعي مش مربوط. أضف مفتاح Gemini أو Claude من الإعدادات." else "تعذّر الاتصال بخدمة الذكاء الاصطناعي. تأكد من الإنترنت والمفتاح."
+        val reply = when {
+            missing -> "الذكاء الاصطناعي مش مربوط. أضف مفتاح Gemini أو Claude من الإعدادات."
+            lastError.isNotBlank() -> "تعذّر الاتصال: $lastError. افحص المفتاح والإنترنت واسم النموذج."
+            else -> "تعذّر الاتصال بخدمة الذكاء الاصطناعي. تأكد من الإنترنت والمفتاح."
+        }
         return Command("say", "", reply, "محلي")
     }
 }
