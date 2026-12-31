@@ -25,7 +25,7 @@ object Parser {
         "فيسبوك" to "facebook", "فيس" to "facebook", "تلغرام" to "telegram", "تليجرام" to "telegram",
         "ديسكورد" to "discord", "discord" to "discord", "كاب كت" to "capcut", "كاب كتت" to "capcut", "capcut" to "capcut",
         "نتفلكس" to "netflix", "نتفليكس" to "netflix", "netflix" to "netflix",
-        "تويتر" to "x", "اكس" to "x", "x" to "x", "شات جي بي تي" to "chatgpt", "شات جي بي تي" to "chatgpt", "chatgpt" to "chatgpt",
+        "تويتر" to "x", "اكس" to "x", "x" to "x", "شات جي بي تي" to "chatgpt", "chatgpt" to "chatgpt",
         "كروم" to "chrome", "جوجل كروم" to "chrome", "خرائط" to "maps", "الخرائط" to "maps", "جوجل مابس" to "maps", "خرائط جوجل" to "maps",
         "سبوتيفاي" to "spotify", "جيميل" to "gmail", "جي ميل" to "gmail", "ايميل" to "gmail",
         "الكاميرا" to "camera", "كاميرا" to "camera", "الاعدادات" to "settings", "الضبط" to "settings",
@@ -58,6 +58,14 @@ object Parser {
         original = original.replace(Regex("^(يا\\s+)?نبض[،, ]*"), "").trim()
         val s = normalize(original)
         if (s.isBlank()) return null
+
+        // Explicit app-launch wording wins over the generic "شغّل" media verb.
+        val launchPrefix = listOf("شغل تطبيق ", "شغللي تطبيق ", "افتح التطبيق ", "افتح تطبيق ")
+            .firstOrNull { s.startsWith(it) }
+        if (launchPrefix != null) {
+            val target = original.drop(launchPrefix.length).trim()
+            if (target.isNotBlank()) return Command("open", target, "بحاول أفتح $target", "محلي")
+        }
 
         // Common artist requests are media searches, not app launches.
         if (mediaNames.any { normalize(it) == s || s.startsWith(normalize(it) + " ") }) {
