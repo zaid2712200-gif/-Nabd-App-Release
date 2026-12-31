@@ -27,6 +27,20 @@ private fun post(url: String, body: JSONObject, vararg headers: Pair<String, Str
     return c.inputStream.use { it.readBytes() }
 }
 
+private fun get(url: String, vararg headers: Pair<String, String>): ByteArray {
+    val c = URL(url).openConnection() as HttpURLConnection
+    c.requestMethod = "GET"
+    c.connectTimeout = 6000
+    c.readTimeout = 12000
+    headers.forEach { c.setRequestProperty(it.first, it.second) }
+    val code = c.responseCode
+    if (code !in 200..299) {
+        val detail = c.errorStream?.use { String(it.readBytes()) }.orEmpty()
+        error("HTTP $code: $detail")
+    }
+    return c.inputStream.use { it.readBytes() }
+}
+
 private fun obj(vararg p: Pair<String, Any>) = JSONObject().apply { p.forEach { put(it.first, it.second) } }
 private fun arr(vararg v: Any) = JSONArray().apply { v.forEach { put(it) } }
 
@@ -73,13 +87,20 @@ Return JSON only, no markdown, in this exact schema:
                 "systemInstruction" to obj("parts" to arr(obj("text" to system))),
                 "contents" to arr(obj("parts" to arr(obj("text" to prompt))))
             )
-            val configured = prefs["geminiModel", "gemini-3.8-flash"].trim()
-                .removePrefix("models/")
+            val configured = prefs["geminiModel"].trim().removePrefix("models/")
+            val discovered = discoverGeminiModels(key)
+            val preferred = listOf(
+                "gemini-3.8-flash",
+                "gemini-3.5-flash-lite",
+                "gemini-4-hydrogen",
+                "gemini-4-neon",
+                "gemini-4-carbon"
+            )
             val candidates = linkedSetOf<String>().apply {
+                preferred.filter { it in discovered }.forEach { add(it) }
+                discovered.filter { it !in preferred }.forEach { add(it) }
                 if (configured.isNotBlank()) add(configured)
-                add("gemini-3.8-flash")
-                add("gemini-3.5-flash")
-                add("gemini-3.5-flash-lite")
+                preferred.forEach { add(it) }
             }
             var responseText: String? = null
             var lastFailure: Exception? = null
@@ -91,20 +112,54 @@ Return JSON only, no markdown, in this exact schema:
                         "x-goog-api-key" to key
                     )
                     val root = JSONObject(String(res))
-                    val parts = root.getJSONArray("candidates").getJSONObject(0)
-                        .getJSONObject("content").getJSONArray("parts")
+                    val candidate = root.optJSONArray("candidates")?.optJSONObject(0)
+                        ?: error("Gemini لم يُرجع إجابة. افحص إعدادات السلامة والحصة.")
+                    val parts = candidate.optJSONObject("content")?.optJSONArray("parts")
+                        ?: error("Gemini أعاد استجابة فارغة")
                     responseText = (0 until parts.length()).map { parts.getJSONObject(it) }
-                        .firstOrNull { it.has("text") }?.getString("text")
-                        ?: error("Gemini رجّع استجابة بدون نص")
+                        .firstOrNull { it.has("text") }?.optString("text")?.takeIf { it.isNotBlank() }
+                        ?: error("Gemini لم يُرجع نصاً قابلاً للقراءة")
                     prefs["geminiModel"] = model
                     break
                 } catch (e: Exception) {
                     lastFailure = e
-                    if (e.message?.contains("HTTP 404") != true) throw e
+                    val msg = e.message.orEmpty()
+                    if (!msg.contains("HTTP 404") && !msg.contains("HTTP 400")) throw e
                 }
             }
-            responseText ?: throw (lastFailure ?: IllegalStateException("لم يتم العثور على نموذج Gemini متاح"))
+            responseText ?: throw (lastFailure ?: IllegalStateException("لم يتم العثور على نموذج Gemini يدعم إنشاء النص"))
         } ?: offline()
+    }
+
+    private fun discoverGeminiModels(key: String): List<String> = runCatching {
+        val root = JSONObject(String(get(
+            "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100",
+            "x-goog-api-key" to key
+        )))
+        val models = root.optJSONArray("models") ?: JSONArray()
+        (0 until models.length()).mapNotNull { index ->
+            val model = models.optJSONObject(index) ?: return@mapNotNull null
+            val methods = model.optJSONArray("supportedGenerationMethods") ?: return@mapNotNull null
+            val supportsText = (0 until methods.length()).any {
+                methods.optString(it).equals("generateContent", ignoreCase = true)
+            }
+            if (!supportsText) null else model.optString("name")
+                .removePrefix("models/").takeIf { it.isNotBlank() }
+        }.distinct()
+    }.getOrDefault(emptyList())
+
+    private fun friendlyError(name: String, error: Throwable): String {
+        val message = error.message.orEmpty()
+        val code = Regex("HTTP (\\d{3})").find(message)?.groupValues?.getOrNull(1)
+        val description = when (code) {
+            "400" -> "طلب غير مقبول من $name؛ راجع اسم النموذج أو إعداداته"
+            "401", "403" -> "مفتاح $name غير صالح أو لا يملك الصلاحية المطلوبة"
+            "404" -> "النموذج غير متاح لهذا المفتاح في $name"
+            "429" -> "تم بلوغ حد الطلبات في $name؛ جرّب بعد قليل"
+            in listOf("500", "502", "503", "504") -> "خدمة $name مشغولة حالياً؛ جرّب مرة أخرى"
+            else -> message.substringBefore("\\n").take(150).ifBlank { "تعذّر الاتصال بخدمة $name" }
+        }
+        return "$name: $description"
     }
 
     private fun attempt(name: String, pref: String, call: (String) -> String): Command? {
@@ -118,10 +173,12 @@ Return JSON only, no markdown, in this exact schema:
             lastError = ""
             Command(action, j.optString("arg"), j.optString("reply", "تمام، خليني أساعدك"), name)
         } catch (e: Exception) {
-            lastError = "$name: ${e.message ?: "فشل الاتصال"}"
+            lastError = friendlyError(name, e)
             null
         }
     }
+
+    suspend fun testConnection(): Command = ask("قل فقط: الاتصال يعمل بنجاح.")
 
     private fun offline(): Command {
         val missing = prefs["claude"].isEmpty() && prefs["gemini"].isEmpty()
