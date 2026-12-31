@@ -9,9 +9,9 @@ object Parser {
         .replace(Regex("\\s+"), " ").trim()
 
     private val verbs = listOf(
-        "pause" to listOf("اوقف", "وقف", "وقفلي", "طفي الموسيقى", "طفي الاغنيه", "طفي الاغنية", "اسكت", "pause", "stop"),
+        "pause" to listOf("اوقف", "وقف", "وقفلي", "وقف التشغيل", "طفي الموسيقى", "طفي الاغنيه", "طفي الاغنية", "اسكت", "pause", "stop", "pause music", "stop music"),
         "play" to listOf("شغل", "شغلي", "شغللي", "سمعني", "شغّل", "اسمع", "play", "شغّللي"),
-        "open" to listOf("افتح", "افتحلي", "شغل تطبيق", "open", "launch"),
+        "open" to listOf("افتح", "افتحلي", "افتح التطبيق", "شغل تطبيق", "شغللي تطبيق", "وديني على", "روح على", "open", "launch"),
         "search" to listOf("ابحث عن", "ابحث", "دور على", "دورلي على", "فتش عن", "search for", "search"),
     )
 
@@ -23,6 +23,9 @@ object Parser {
         "انستا" to "instagram", "انستغرام" to "instagram", "انستقرام" to "instagram", "انستجرام" to "instagram",
         "سناب" to "snapchat", "سناب شات" to "snapchat", "تيك توك" to "tiktok", "تيكتوك" to "tiktok",
         "فيسبوك" to "facebook", "فيس" to "facebook", "تلغرام" to "telegram", "تليجرام" to "telegram",
+        "ديسكورد" to "discord", "discord" to "discord", "كاب كت" to "capcut", "كاب كتت" to "capcut", "capcut" to "capcut",
+        "نتفلكس" to "netflix", "نتفليكس" to "netflix", "netflix" to "netflix",
+        "تويتر" to "x", "اكس" to "x", "x" to "x", "شات جي بي تي" to "chatgpt", "شات جي بي تي" to "chatgpt", "chatgpt" to "chatgpt",
         "كروم" to "chrome", "جوجل كروم" to "chrome", "خرائط" to "maps", "الخرائط" to "maps", "جوجل مابس" to "maps", "خرائط جوجل" to "maps",
         "سبوتيفاي" to "spotify", "جيميل" to "gmail", "جي ميل" to "gmail", "ايميل" to "gmail",
         "الكاميرا" to "camera", "كاميرا" to "camera", "الاعدادات" to "settings", "الضبط" to "settings",
