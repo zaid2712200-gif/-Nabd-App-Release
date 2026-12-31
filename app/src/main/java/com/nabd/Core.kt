@@ -114,11 +114,16 @@ class Agent private constructor(private val app: Context) {
             it.setRecognitionListener(listener); recognizer = it
         }
         r.cancel()
-        r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLanguage)
-            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3))
+        runCatching {
+            r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLanguage)
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3))
+        }.onFailure {
+            drop()
+            show(Phase.ERROR, "تعذّر بدء الاستماع. تأكد من خدمة التعرف على الكلام والميكروفون.")
+        }
     }
 
     private fun drop() { recognizer?.destroy(); recognizer = null; Hub.level.value = 0f }
