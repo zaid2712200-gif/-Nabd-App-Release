@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             if (settings) SettingsScreen() else Home()
-                            Text("NABD  •  إصدار 2.1", color = Color(0xFF666A72), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                            Text("NABD  •  إصدار 2.3", color = Color(0xFF666A72), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                         }
                         if (intro) Intro { intro = false }
                     }
