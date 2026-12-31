@@ -7,6 +7,14 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.PowerManager
+import android.app.KeyguardManager
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.os.Handler
+import android.os.Looper
+import android.os.Bundle
 import android.os.IBinder
 import android.provider.Settings
 import android.view.*
@@ -35,6 +43,83 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     override val savedStateRegistry get() = saved.savedStateRegistry
     private var root: View? = null
     private var spring: SpringAnimation? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var wakeRecognizer: SpeechRecognizer? = null
+    private var screenReceiver: BroadcastReceiver? = null
+    private var wakeActive = false
+
+    private fun canHear() = hasMic() &&
+        getSystemService(PowerManager::class.java).isInteractive &&
+        !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
+    private fun stopWake() {
+        wakeActive = false
+        handler.removeCallbacksAndMessages(null)
+        wakeRecognizer?.cancel()
+        wakeRecognizer?.destroy()
+        wakeRecognizer = null
+    }
+
+    private fun startWake() {
+        if (wakeActive || !canHear() || !SpeechRecognizer.isRecognitionAvailable(this)) return
+        wakeActive = true
+        val r = SpeechRecognizer.createSpeechRecognizer(this)
+        wakeRecognizer = r
+        r.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(p: Bundle?) {}
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(v: Float) {}
+            override fun onBufferReceived(b: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onPartialResults(b: Bundle?) {}
+            override fun onEvent(t: Int, b: Bundle?) {}
+            override fun onError(code: Int) {
+                if (wakeRecognizer === r) {
+                    r.destroy(); wakeRecognizer = null; wakeActive = false
+                    handler.postDelayed({ startWake() }, 800)
+                }
+            }
+            override fun onResults(b: Bundle?) {
+                if (wakeRecognizer !== r) return
+                val heard = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                r.destroy(); wakeRecognizer = null; wakeActive = false
+                val phrase = Parser.normalize(heard)
+                val at = phrase.indexOf("نبض")
+                if (at >= 0) {
+                    val command = phrase.substring(at + 4).trim()
+                    if (command.isBlank() || command in listOf("تعال", "اسمع", "وينك")) {
+                        Agent.get(this@OverlayService).say("تفضل، معك")
+                        Hub.status.value = Hub.status.value.copy(phase = Phase.IDLE, note = "تفضل، معك")
+                    } else Agent.get(this@OverlayService).run(command)
+                    handler.postDelayed({ startWake() }, 2800)
+                } else handler.postDelayed({ startWake() }, 250)
+            }
+        })
+        runCatching {
+            r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-JO")
+                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 2))
+        }.onFailure { r.destroy(); wakeRecognizer = null; wakeActive = false }
+    }
+
+    private fun watchScreen() {
+        screenReceiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, i: Intent?) {
+                when (i?.action) {
+                    Intent.ACTION_SCREEN_OFF -> stopWake()
+                    Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> handler.postDelayed({ startWake() }, 500)
+                }
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") registerReceiver(screenReceiver, filter)
+    }
     override fun onBind(intent: Intent?): IBinder? = null
 
     @SuppressLint("ClickableViewAccessibility", "RtlHardcoded")
@@ -50,6 +135,8 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         if (Build.VERSION.SDK_INT >= 30 && hasMic()) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         if (type != 0) startForeground(1, note, type) else startForeground(1, note)
         if (!Settings.canDrawOverlays(this)) return stopSelf()
+        watchScreen()
+        startWake()
 
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val lp = WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
