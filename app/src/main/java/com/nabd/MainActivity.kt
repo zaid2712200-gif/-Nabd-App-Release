@@ -138,10 +138,17 @@ class MainActivity : ComponentActivity() {
                 Text("مساحة نبض", fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Text("قل له ما تريد… وشاهد التنفيذ", color = Muted, fontSize = 12.sp)
             }
-            Surface(color = if (working) Color(0xFF153A2B) else Color(0xFF24262B), shape = RoundedCornerShape(50)) {
-                Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (working) Color(0xFF54D99A) else Color(0xFF8D929B)))
-                    Text(if (working) "يعمل الآن" else "جاهز", fontSize = 11.sp, color = Color.White)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (working) {
+                    OutlinedButton(onClick = { vm.stop() }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp), border = BorderStroke(1.dp, Color(0xFF85413D)), shape = RoundedCornerShape(50)) {
+                        Text("إيقاف", color = Color(0xFFFF8B80), fontSize = 11.sp)
+                    }
+                }
+                Surface(color = if (working) Color(0xFF153A2B) else Color(0xFF24262B), shape = RoundedCornerShape(50)) {
+                    Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(if (working) Color(0xFF54D99A) else Color(0xFF8D929B)))
+                        Text(if (working) "يعمل الآن" else "جاهز", fontSize = 11.sp, color = Color.White)
+                    }
                 }
             }
         }
