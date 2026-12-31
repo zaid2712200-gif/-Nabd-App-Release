@@ -40,4 +40,27 @@ class ParserTest {
     fun normalizesArabicAlefForms() {
         assertEquals("افتح", Parser.normalize("إفتح"))
     }
+
+    @Test
+    fun distinguishesLaunchingAnAppFromPlayingMedia() {
+        val command = Parser.parse("شغل تطبيق ديسكورد")
+        assertNotNull(command)
+        assertEquals("open", command?.action)
+        assertEquals("discord", Parser.appName(command?.arg.orEmpty()))
+    }
+
+    @Test
+    fun understandsMorePopularAppAliases() {
+        assertEquals("capcut", Parser.appName("كاب كت"))
+        assertEquals("netflix", Parser.appName("نتفليكس"))
+        assertEquals("chatgpt", Parser.appName("شات جي بي تي"))
+    }
+
+    @Test
+    fun understandsNavigationStyleOpenRequests() {
+        val command = Parser.parse("وديني على انستا")
+        assertNotNull(command)
+        assertEquals("open", command?.action)
+        assertEquals("instagram", Parser.appName(command?.arg.orEmpty()))
+    }
 }
