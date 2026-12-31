@@ -380,6 +380,18 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun CapabilityTile(symbol: String, title: String, detail: String, modifier: Modifier = Modifier) {
+        Column(
+            modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF211719)).padding(9.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text(symbol, color = Color(0xFFFF806B), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(title, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(detail, color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+        }
+    }
+
+    @Composable
     private fun Toggle(label: String, on: Boolean, change: (Boolean) -> Unit) =
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(label, fontSize = 13.sp)
