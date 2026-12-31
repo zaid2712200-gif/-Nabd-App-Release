@@ -103,14 +103,25 @@ class Voice(private val context: Context, private val prefs: Prefs) {
     private var ready = false
     private var pendingText = ""
     private lateinit var tts: TextToSpeech
+    private var ttsReady = false
+
+    fun availableVoices(): List<String> = if (!ttsReady) emptyList() else runCatching {
+        tts.voices.filter { it.locale.language == "ar" }.map { it.name }.distinct().sorted()
+    }.getOrDefault(emptyList())
 
     init {
         tts = TextToSpeech(context) { status ->
             ready = status == TextToSpeech.SUCCESS
+            ttsReady = ready
             if (ready) {
                 val jordanian = tts.setLanguage(Locale("ar", "JO"))
                 if (jordanian == TextToSpeech.LANG_MISSING_DATA || jordanian == TextToSpeech.LANG_NOT_SUPPORTED) tts.language = Locale("ar")
-                tts.setSpeechRate(.96f)
+                val selected = prefs["ttsVoice"]
+                val voices = runCatching { tts.voices }.getOrNull().orEmpty()
+                val voice = voices.firstOrNull { it.name == selected } ?: voices.firstOrNull { it.locale.language == "ar" }
+                if (voice != null) runCatching { tts.voice = voice }
+                tts.setSpeechRate(prefs["voiceRate", "0.96"].toFloatOrNull()?.coerceIn(.65f, 1.35f) ?: .96f)
+                tts.setPitch(prefs["voicePitch", "1.0"].toFloatOrNull()?.coerceIn(.65f, 1.35f) ?: 1.0f)
                 if (pendingText.isNotBlank()) {
                     val queued = pendingText; pendingText = ""
                     tts.speak(queued, TextToSpeech.QUEUE_FLUSH, null, "nabd")
@@ -124,7 +135,7 @@ class Voice(private val context: Context, private val prefs: Prefs) {
         if (prefs["voice", "on"] != "on" || text.isBlank()) return
         val key = prefs["eleven"]
         val id = prefs["voiceId", DEFAULT_VOICE_ID]
-        if (key.isEmpty()) return system(text)
+        if (prefs["voiceEngine", "system"] != "eleven" || key.isEmpty()) return system(text)
         scope.launch {
             val file = withContext(Dispatchers.IO) {
                 runCatching {
@@ -151,7 +162,15 @@ class Voice(private val context: Context, private val prefs: Prefs) {
 
     private fun system(text: String) {
         if (!ready) { pendingText = text; return }
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nabd")
+        runCatching {
+            val selected = prefs["ttsVoice"]
+            val voices = tts.voices
+            val voice = voices.firstOrNull { it.name == selected } ?: voices.firstOrNull { it.locale.language == "ar" }
+            if (voice != null) tts.voice = voice
+            tts.setSpeechRate(prefs["voiceRate", "0.96"].toFloatOrNull()?.coerceIn(.65f, 1.35f) ?: .96f)
+            tts.setPitch(prefs["voicePitch", "1.0"].toFloatOrNull()?.coerceIn(.65f, 1.35f) ?: 1.0f)
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nabd")
+        }
     }
 
     fun stop() {
