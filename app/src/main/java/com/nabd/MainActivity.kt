@@ -130,108 +130,105 @@ class MainActivity : ComponentActivity() {
         val s by vm.status.collectAsState()
         val history by Hub.history.collectAsState()
         var text by rememberSaveable { mutableStateOf("") }
-        var info by rememberSaveable { mutableStateOf(false) }
+        val working = s.phase == Phase.WORKING || s.phase == Phase.LISTENING
 
-        VideoHero(s.phase.label)
-
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("خلّي نبض يتولّى المهمة", fontSize = 23.sp, fontWeight = FontWeight.Bold)
-            Text("احكي معه بالعربي أو اكتب طلبك. نبض يفهم الأمر وينفّذه على هاتفك.", color = Muted, fontSize = 13.sp)
+        // Skydive-inspired mobile workspace: one live stage, one command bar, visible activity.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("مساحة نبض", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("قل له ما تريد… وشاهد التنفيذ", color = Muted, fontSize = 12.sp)
+            }
+            Surface(color = if (working) Color(0xFF153A2B) else Color(0xFF24262B), shape = RoundedCornerShape(50)) {
+                Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (working) Color(0xFF54D99A) else Color(0xFF8D929B)))
+                    Text(if (working) "يعمل الآن" else "جاهز", fontSize = 11.sp, color = Color.White)
+                }
+            }
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("اكتب أمرك", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF101216)), shape = RoundedCornerShape(28.dp), border = BorderStroke(1.dp, Color(0xFF292D34))) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("جلسة مباشرة", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("NABD  /  LIVE", color = Color(0xFF8D929B), fontSize = 9.sp, letterSpacing = 1.2.sp)
+                }
+                Box(Modifier.fillMaxWidth().height(238.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF090B0F)), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        LiveOrb(Modifier.size(112.dp))
+                        Text(if (working) s.phase.label else "أنا جاهز يا زيد", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(if (working) s.note else "اكتب أمرك أو احكيه بصوتك", color = Muted, fontSize = 11.sp)
+                    }
+                    Surface(Modifier.align(Alignment.TopStart).padding(10.dp), color = Color(0xFF1C2027), shape = RoundedCornerShape(8.dp)) {
+                        Text("●  ${if (working) "تنفيذ" else "بانتظار الأمر"}", modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp), fontSize = 9.sp, color = if (working) Color(0xFF73E0AA) else Muted)
+                    }
+                    Text("نبض", Modifier.align(Alignment.BottomEnd).padding(12.dp), color = Color(0xFF555B66), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(Modifier.weight(1f), color = Color(0xFF191D23), shape = RoundedCornerShape(13.dp)) {
+                        Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("العقل", color = Color(0xFF8F98A7), fontSize = 10.sp)
+                            Text(s.link, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
+                    }
+                    Surface(Modifier.weight(1f), color = Color(0xFF191D23), shape = RoundedCornerShape(13.dp)) {
+                        Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("الحالة", color = Color(0xFF8F98A7), fontSize = 10.sp)
+                            Text(s.phase.label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+
+        Text("ماذا تريد من نبض؟", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF15181E)), shape = RoundedCornerShape(22.dp), border = BorderStroke(1.dp, Color(0xFF30343D))) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = text, onValueChange = { text = it }, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("مثلاً: افتح يوتيوب أو ابحث عن أخبار التقنية", color = Color.Gray, fontSize = 12.sp) },
-                    shape = RoundedCornerShape(16.dp), singleLine = true,
+                    placeholder = { Text("مثلاً: افتح CapCut وسوّي فيديو…", color = Color(0xFF737B88), fontSize = 13.sp) },
+                    shape = RoundedCornerShape(15.dp), minLines = 2, maxLines = 4,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { if (text.isNotBlank()) { vm.run(text.trim()); text = "" } }),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = NabdRed, unfocusedBorderColor = Color(0xFF37393E),
-                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                        cursorColor = NabdRed
-                    )
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF8C929D), unfocusedBorderColor = Color(0xFF343943), focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Color.White)
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = { vm.run(text.trim()); text = "" }, enabled = text.isNotBlank(),
-                        modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(15.dp)
-                    ) { Text("إرسال الأمر", fontWeight = FontWeight.Bold) }
-                    OutlinedButton(
-                        onClick = { listen() }, modifier = Modifier.weight(1f).height(50.dp),
-                        shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, NabdRed)
-                    ) { Text("تكلّم مع نبض", color = Color.White, fontWeight = FontWeight.Bold) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = { if (text.isNotBlank()) { vm.run(text.trim()); text = "" } }, enabled = text.isNotBlank(), modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE7E9ED), contentColor = Color(0xFF101216))) {
+                        Text("ابدأ التنفيذ  ↗", fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(onClick = { listen() }, modifier = Modifier.size(48.dp), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, Color(0xFF454B56)), contentPadding = PaddingValues(0.dp)) {
+                        Text("🎙", fontSize = 18.sp)
+                    }
                 }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("افتح يوتيوب", "شغّل فيروز", "ابحث عن…").forEach { example ->
+                SuggestionChip(onClick = { vm.run(example) }, label = { Text(example, fontSize = 10.sp, color = Color.White) }, colors = SuggestionChipDefaults.suggestionChipColors(containerColor = Color(0xFF171A20)), border = BorderStroke(1.dp, Color(0xFF2C313A)))
             }
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("جرّب أمراً", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            TextButton(onClick = { info = !info }) { Text("حالة الاتصال", color = Muted, fontSize = 12.sp) }
+            Text("سجل التنفيذ", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("${history.size} مهام", color = Muted, fontSize = 10.sp)
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("افتح يوتيوب", "شغّل فيروز", "أوقف الموسيقى", "ابحث عن أخبار التقنية").forEach { example ->
-                SuggestionChip(
-                    onClick = { vm.run(example) },
-                    label = { Text(example, color = Color.White, fontSize = 12.sp) },
-                    colors = SuggestionChipDefaults.suggestionChipColors(containerColor = Panel)
-                )
-            }
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF171113)), shape = RoundedCornerShape(22.dp)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LiveOrb(Modifier.size(34.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("أكثر من مجرد سؤال", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("ابدأ بطلب بسيط، ونبض يحاول تنفيذ المهمة.", color = Muted, fontSize = 11.sp)
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CapabilityTile("⌘", "تحكّم", "افتح التطبيقات وشغّل الوسائط", Modifier.weight(1f))
-                    CapabilityTile("◉", "تحدّث", "اسأل واكتب بالعربية", Modifier.weight(1f))
-                    CapabilityTile("↗", "تخصيص", "اختر صوتك ومزوّد الذكاء", Modifier.weight(1f))
-                }
-            }
-        }
-
-        if (info) {
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("مصدر الذكاء الاصطناعي: ${s.link}", color = Muted, fontSize = 12.sp)
-                    Text("الحالة: ${s.phase.label}", fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                LiveOrb(Modifier.size(76.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("حالة نبض الآن", color = Muted, fontSize = 11.sp)
-                    Text(s.phase.label, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text(s.note, color = Muted, fontSize = 12.sp, maxLines = 2)
-                }
-                Box(Modifier.size(8.dp).clip(CircleShape).background(if (s.phase == Phase.ERROR) Color(0xFFFFB547) else Color(0xFF48C78E)))
-            }
-        }
-
-        if (history.isNotEmpty()) {
-            Text("آخر الأوامر", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            history.forEach { turn ->
-                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(turn.said, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text(turn.reply, color = Muted, fontSize = 12.sp)
-                        Text("${turn.source}  •  ${"%.1f".format(turn.millis / 1000f)} ثانية", color = Color(0xFF747983), fontSize = 10.sp)
+        if (history.isEmpty()) {
+            Text("ستظهر هنا الأوامر والنتائج التي ينفذها نبض.", color = Muted, fontSize = 11.sp)
+        } else {
+            history.takeLast(5).reversed().forEach { turn ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF14171C)), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Color(0xFF272C34))) {
+                    Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.size(28.dp).clip(CircleShape).background(Color(0xFF292E37)), contentAlignment = Alignment.Center) { Text("↗", color = Color.White, fontSize = 14.sp) }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(turn.said, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                            Text(turn.reply, color = Muted, fontSize = 11.sp)
+                            Text("${turn.source}  ·  ${"%.1f".format(turn.millis / 1000f)} ث", color = Color(0xFF707784), fontSize = 9.sp)
+                        }
                     }
                 }
             }
         }
     }
-
     @Composable
     private fun VideoHero(status: String) {
         var videoView by remember { mutableStateOf<VideoView?>(null) }
