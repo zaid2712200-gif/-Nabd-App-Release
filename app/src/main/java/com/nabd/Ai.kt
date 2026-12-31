@@ -69,12 +69,41 @@ Return JSON only, no markdown, in this exact schema:
             val content = JSONObject(String(res)).getJSONArray("content")
             (0 until content.length()).map { content.getJSONObject(it) }.first { it.getString("type") == "text" }.getString("text")
         } ?: attempt("Gemini", "gemini") { key ->
-            val res = post("https://generativelanguage.googleapis.com/v1beta/models/${prefs["geminiModel", "gemini-2.5-flash"]}:generateContent",
-                obj("systemInstruction" to obj("parts" to arr(obj("text" to system))),
-                    "contents" to arr(obj("parts" to arr(obj("text" to prompt))))),
-                "x-goog-api-key" to key)
-            JSONObject(String(res)).getJSONArray("candidates").getJSONObject(0)
-                .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
+            val requestBody = obj(
+                "systemInstruction" to obj("parts" to arr(obj("text" to system))),
+                "contents" to arr(obj("parts" to arr(obj("text" to prompt))))
+            )
+            val configured = prefs["geminiModel", "gemini-3.8-flash"].trim()
+                .removePrefix("models/")
+            val candidates = linkedSetOf<String>().apply {
+                if (configured.isNotBlank()) add(configured)
+                add("gemini-3.8-flash")
+                add("gemini-3.5-flash")
+                add("gemini-3.5-flash-lite")
+            }
+            var responseText: String? = null
+            var lastFailure: Exception? = null
+            for (model in candidates) {
+                try {
+                    val res = post(
+                        "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent",
+                        requestBody,
+                        "x-goog-api-key" to key
+                    )
+                    val root = JSONObject(String(res))
+                    val parts = root.getJSONArray("candidates").getJSONObject(0)
+                        .getJSONObject("content").getJSONArray("parts")
+                    responseText = (0 until parts.length()).map { parts.getJSONObject(it) }
+                        .firstOrNull { it.has("text") }?.getString("text")
+                        ?: error("Gemini رجّع استجابة بدون نص")
+                    prefs["geminiModel"] = model
+                    break
+                } catch (e: Exception) {
+                    lastFailure = e
+                    if (e.message?.contains("HTTP 404") != true) throw e
+                }
+            }
+            responseText ?: throw (lastFailure ?: IllegalStateException("لم يتم العثور على نموذج Gemini متاح"))
         } ?: offline()
     }
 
