@@ -85,6 +85,18 @@ class Agent private constructor(private val app: Context) {
     fun previewVoice() = voice.speak("مرحباً، أنا نبض. صوتي جاهز. كيف أقدر أساعدك؟")
     fun voiceOptions() = voice.availableVoices()
     fun say(text: String) = voice.speak(text)
+    fun testAiConnection() {
+        job?.cancel()
+        job = scope.launch {
+            voice.stop()
+            show(Phase.WORKING, "جاري فحص اتصال الذكاء الاصطناعي…")
+            val result = ai.testConnection()
+            val connected = result.source != "محلي"
+            val message = if (connected) "الاتصال ناجح عبر ${result.source}" else result.reply
+            show(if (connected) Phase.IDLE else Phase.ERROR, message)
+            voice.speak(message)
+        }
+    }
 
     fun listen() {
         if (!SpeechRecognizer.isRecognitionAvailable(app)) return show(Phase.ERROR, "التعرّف على الصوت غير متاح، اكتب الأمر")
@@ -263,4 +275,5 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
     fun run(text: String) = agent.run(text)
     fun previewVoice() = agent.previewVoice()
     fun voiceOptions() = agent.voiceOptions()
+    fun testAiConnection() = agent.testAiConnection()
 }
