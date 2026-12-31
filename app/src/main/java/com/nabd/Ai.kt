@@ -46,6 +46,8 @@ private fun arr(vararg v: Any) = JSONArray().apply { v.forEach { put(it) } }
 
 class AiClient(private val prefs: Prefs) {
     @Volatile private var lastError = ""
+    @Volatile private var cachedGeminiModels: List<String> = emptyList()
+    @Volatile private var geminiModelsCheckedAt = 0L
     private val system = """
 You are Nabd, a practical Android phone assistant. Speak natural Jordanian Arabic unless the user uses another language.
 Understand Jordanian dialect, slang, typos, incomplete speech transcripts, implied intent, context, follow-up references, pronouns and corrections. If the request is ambiguous, ask one short natural question rather than guessing.
@@ -98,7 +100,8 @@ Return JSON only, no markdown, in this exact schema:
             )
             val candidates = linkedSetOf<String>().apply {
                 preferred.filter { it in discovered }.forEach { add(it) }
-                discovered.filter { it !in preferred }.forEach { add(it) }
+                discovered.filter { it !in preferred && (it.contains("flash", true) || it.endsWith("hydrogen")) }
+                    .take(5).forEach { add(it) }
                 if (configured.isNotBlank()) add(configured)
                 preferred.forEach { add(it) }
             }
@@ -131,22 +134,33 @@ Return JSON only, no markdown, in this exact schema:
         } ?: offline()
     }
 
-    private fun discoverGeminiModels(key: String): List<String> = runCatching {
-        val root = JSONObject(String(get(
-            "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100",
-            "x-goog-api-key" to key
-        )))
-        val models = root.optJSONArray("models") ?: JSONArray()
-        (0 until models.length()).mapNotNull { index ->
-            val model = models.optJSONObject(index) ?: return@mapNotNull null
-            val methods = model.optJSONArray("supportedGenerationMethods") ?: return@mapNotNull null
-            val supportsText = (0 until methods.length()).any {
-                methods.optString(it).equals("generateContent", ignoreCase = true)
-            }
-            if (!supportsText) null else model.optString("name")
-                .removePrefix("models/").takeIf { it.isNotBlank() }
-        }.distinct()
-    }.getOrDefault(emptyList())
+    private fun discoverGeminiModels(key: String): List<String> {
+        val now = System.currentTimeMillis()
+        if (now - geminiModelsCheckedAt < 10 * 60 * 1000L && cachedGeminiModels.isNotEmpty()) {
+            return cachedGeminiModels
+        }
+        val found = runCatching {
+            val root = JSONObject(String(get(
+                "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100",
+                "x-goog-api-key" to key
+            )))
+            val models = root.optJSONArray("models") ?: JSONArray()
+            (0 until models.length()).mapNotNull { index ->
+                val model = models.optJSONObject(index) ?: return@mapNotNull null
+                val methods = model.optJSONArray("supportedGenerationMethods") ?: return@mapNotNull null
+                val supportsText = (0 until methods.length()).any {
+                    methods.optString(it).equals("generateContent", ignoreCase = true)
+                }
+                if (!supportsText) null else model.optString("name")
+                    .removePrefix("models/").takeIf { it.isNotBlank() }
+            }.distinct()
+        }.getOrDefault(emptyList())
+        if (found.isNotEmpty()) {
+            cachedGeminiModels = found
+            geminiModelsCheckedAt = now
+        }
+        return found.ifEmpty { cachedGeminiModels }
+    }
 
     private fun friendlyError(name: String, error: Throwable): String {
         val message = error.message.orEmpty()
