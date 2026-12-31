@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
 import android.widget.VideoView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -295,6 +296,9 @@ class MainActivity : ComponentActivity() {
                     }
                     if (engine == "system") {
                         Text("الصوت العربي المتاح على جهازك", color = Muted, fontSize = 12.sp)
+                        OutlinedButton(onClick = { startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("تنزيل أو إدارة الأصوات العربية", color = Color.White)
+                        }
                         Box {
                             OutlinedButton(onClick = { voices = vm.voiceOptions(); voiceMenu = true }, modifier = Modifier.fillMaxWidth()) {
                                 Text(voices.firstOrNull { it == ttsVoice } ?: if (voices.isEmpty()) "الصوت العربي الافتراضي للجهاز" else "اختر صوتاً عربياً", color = Color.White)
