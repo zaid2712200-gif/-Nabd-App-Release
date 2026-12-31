@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.nabd"
     compileSdk = 35
-    defaultConfig { applicationId = "com.nabd"; minSdk = 26; targetSdk = 35; versionCode = 3; versionName = "2.1.0" }
+    defaultConfig { applicationId = "com.nabd"; minSdk = 26; targetSdk = 35; versionCode = 4; versionName = "2.3.0" }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
@@ -18,4 +18,5 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
     implementation("androidx.dynamicanimation:dynamicanimation:1.0.0")
     implementation("androidx.core:core-ktx:1.15.0")
+    testImplementation("junit:junit:4.13.2")
 }
