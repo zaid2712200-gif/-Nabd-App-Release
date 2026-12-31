@@ -38,6 +38,8 @@ import androidx.savedstate.*
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
+const val NABD_WAKE_SETTING_CHANGED = "com.nabd.WAKE_SETTING_CHANGED"
+
 class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     private val registry = LifecycleRegistry(this)
     private val saved = SavedStateRegistryController.create(this)
@@ -51,6 +53,7 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     private var wakeActive = false
 
     private fun canHear() = hasMic() &&
+        Agent.get(this).prefs["wakeEnabled", "on"] == "on" &&
         getSystemService(PowerManager::class.java).isInteractive &&
         !getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
@@ -110,6 +113,7 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
             override fun onReceive(c: Context?, i: Intent?) {
                 when (i?.action) {
                     Intent.ACTION_SCREEN_OFF -> stopWake()
+                    NABD_WAKE_SETTING_CHANGED -> if (canHear()) startWake() else stopWake()
                     Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> handler.postDelayed({ startWake() }, 500)
                 }
             }
@@ -118,6 +122,7 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(NABD_WAKE_SETTING_CHANGED)
         }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else @Suppress("DEPRECATION") registerReceiver(screenReceiver, filter)
