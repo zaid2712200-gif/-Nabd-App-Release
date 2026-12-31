@@ -217,6 +217,7 @@ class Voice(private val context: Context, private val prefs: Prefs) {
     private var pendingText = ""
     private lateinit var tts: TextToSpeech
     private var ttsReady = false
+    @Volatile private var audioPreparing = false
 
     fun availableVoices(): List<String> = if (!ttsReady) emptyList() else runCatching {
         tts.voices.filter { it.locale.language == "ar" }.map { it.name }.distinct().sorted()
@@ -249,6 +250,7 @@ class Voice(private val context: Context, private val prefs: Prefs) {
         val key = prefs["eleven"]
         val id = prefs["voiceId", DEFAULT_VOICE_ID]
         if (prefs["voiceEngine", "system"] != "eleven" || key.isEmpty()) return system(text)
+        audioPreparing = true
         scope.launch {
             val file = withContext(Dispatchers.IO) {
                 runCatching {
@@ -259,21 +261,23 @@ class Voice(private val context: Context, private val prefs: Prefs) {
                 }.getOrNull()
             }
             ensureActive()
-            if (file == null) system(text) else runCatching {
+            if (file == null) { audioPreparing = false; system(text) } else runCatching {
                 val mp = MediaPlayer(); player = mp
                 mp.setDataSource(file.path)
-                mp.setOnPreparedListener { it.start() }
+                mp.setOnPreparedListener { audioPreparing = false; it.start() }
                 mp.setOnCompletionListener { it.release(); if (player === it) player = null }
                 mp.setOnErrorListener { failed, _, _ ->
                     if (player === failed) player = null
+                    audioPreparing = false
                     failed.release(); system(text); true
                 }
                 mp.prepareAsync()
-            }.onFailure { system(text) }
+            }.onFailure { audioPreparing = false; system(text) }
         }
     }
 
     private fun system(text: String) {
+        audioPreparing = false
         if (!ready) { pendingText = text; return }
         runCatching {
             val selected = prefs["ttsVoice"]
@@ -286,7 +290,11 @@ class Voice(private val context: Context, private val prefs: Prefs) {
         }
     }
 
+    fun isSpeaking(): Boolean = audioPreparing || pendingText.isNotBlank() ||
+        runCatching { tts.isSpeaking }.getOrDefault(false) || runCatching { player?.isPlaying == true }.getOrDefault(false)
+
     fun stop() {
+        audioPreparing = false
         scope.coroutineContext.cancelChildren()
         runCatching { player?.stop(); player?.release() }
         player = null; pendingText = ""; tts.stop()
