@@ -203,6 +203,9 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     }
 
     override fun onDestroy() {
+        stopWake()
+        screenReceiver?.let { runCatching { unregisterReceiver(it) } }
+        screenReceiver = null
         spring?.cancel()
         root?.let { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(it) }
         registry.currentState = Lifecycle.State.DESTROYED
