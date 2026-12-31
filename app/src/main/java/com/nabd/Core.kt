@@ -83,6 +83,7 @@ class Agent private constructor(private val app: Context) {
 
     private fun show(p: Phase, note: String) { Hub.status.value = Hub.status.value.copy(phase = p, note = note) }
     fun previewVoice() = voice.speak("مرحباً، أنا نبض. مساعدك الذكي جاهز لمساعدتك باللغة العربية.")
+    fun say(text: String) = voice.speak(text)
 
     fun listen() {
         if (!SpeechRecognizer.isRecognitionAvailable(app)) return show(Phase.ERROR, "التعرّف على الصوت غير متاح، اكتب الأمر")
